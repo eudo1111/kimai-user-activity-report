@@ -35,12 +35,12 @@ final class CustomerMonthlyActivityController extends AbstractController
     {
         $data = $this->getData($request, $statisticService, $userRepository, $activityRepository);
 
-        $content = $this->renderView('@UserActivityReport/monthly_activities.html.twig', $data);
+        $content = $this->renderView('@UserActivityReport/monthly_activities_export.html.twig', $data);
 
         $reader = new Html();
         $spreadsheet = $reader->loadFromString($content);
 
-        $writer = new BinaryFileResponseWriter(new XlsxWriter(), 'kimai-export-customer-activity-sum');
+        $writer = new BinaryFileResponseWriter(new XlsxWriter(), 'kimai-export-user-activity');
 
         return $writer->getFileResponse($spreadsheet);
     }
@@ -154,7 +154,7 @@ final class CustomerMonthlyActivityController extends AbstractController
 
 
         return [
-            'report_title' => 'report_customer_monthly_activity',
+            'report_title' => 'report_user_monthly_activity',
             'export_route' => 'report_customer_monthly_activity_export',
             'form' => $form->createView(),
             'date' => $start,

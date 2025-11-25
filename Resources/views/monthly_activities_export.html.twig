@@ -1,0 +1,63 @@
+{% set dataTypeTitle = sumType == 'rate' ? 'stats.amountTotal' : (sumType == 'internalRate' ? 'internalRate' : 'stats.durationTotal') %}
+<table>
+    <thead>
+        <tr>
+            <th>{{ 'user'|trans }}</th>
+            <th class="text-center">{{ dataTypeTitle|trans }}</th>
+            {% for aid, totals in activityTotals|sort((a,b) => (activities[a.activity].name|default('')|lower) <=> (activities[b.activity].name|default('')|lower)) %}
+                <th class="text-center">
+                    {% if activities[aid] is defined and activities[aid].name is defined %}
+                        {{ activities[aid].name }}
+                    {% else %}
+                        {{ aid }}
+                    {% endif %}
+                </th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for user in users %}
+            {% set userTotalDuration = 0 %}
+            {% set userTotalRate = 0 %}
+            {% set userTotalInternal = 0 %}
+            {# pre-calculate totals for this user before rendering the total column #}
+            {% for aid, totals in activityTotals|sort((a,b) => (activities[a.activity].name|default('')|lower) <=> (activities[b.activity].name|default('')|lower)) %}
+                {% set ukey = user.id ~ '' %}
+                {% set cell = totals.perUser[ukey]|default(null) %}
+                {% if cell %}
+                    {% set userTotalDuration = userTotalDuration + (cell.duration|default(0)) %}
+                    {% set userTotalRate = userTotalRate + (cell.rate|default(0)) %}
+                    {% set userTotalInternal = userTotalInternal + (cell.internalRate|default(0)) %}
+                {% endif %}
+            {% endfor %}
+            <tr>
+                <td>{{ user.displayName }}</td>
+                <td class="text-center">
+                    {% if sumType == 'rate' %}
+                        {{ userTotalRate|money }}
+                    {% elseif sumType == 'internalRate' %}
+                        {{ userTotalInternal|money }}
+                    {% else %}
+                        {{ userTotalDuration|duration(decimal) }}
+                    {% endif %}
+                </td>
+                {% for aid, totals in activityTotals|sort((a,b) => (activities[a.activity].name|default('')|lower) <=> (activities[b.activity].name|default('')|lower)) %}
+                    {% set ukey = user.id ~ '' %}
+                    {% set cell = totals.perUser[ukey]|default(null) %}
+                    <td class="text-center">
+                        {% if cell %}
+                            {% if sumType == 'rate' %}
+                                {{ cell.rate|money }}
+                            {% elseif sumType == 'internalRate' %}
+                                {{ cell.internalRate|money }}
+                            {% else %}
+                                {{ cell.duration|duration(decimal) }}
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                {% endfor %}
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
+

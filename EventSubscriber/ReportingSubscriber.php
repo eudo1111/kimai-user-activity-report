@@ -24,10 +24,10 @@ final class ReportingSubscriber implements EventSubscriberInterface
     {
         $auth = $this->security;
 
-        if (!$auth->isGranted('view_reporting')) {
+        if (!$auth->isGranted('view_other_reporting')) {
             return;
         }
 
-        $event->addReport(new Report('report_customer_monthly_activity', 'report_customer_monthly_activity', 'Monthly User Activity', 'customer'));
+        $event->addReport(new Report('user_monthly_activity', 'report_customer_monthly_activity', 'report_user_monthly_activity', 'users'));
     }
 }

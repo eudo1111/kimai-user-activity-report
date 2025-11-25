@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file source-language="en" target-language="fr" datatype="plaintext" original="reporting.fr.xlf">
+    <body>
+      <trans-unit id="report_user_monthly_activity" resname="report_user_monthly_activity">
+        <source>report_user_monthly_activity</source>
+        <target>Vue mensuelle des activités utilisateur</target>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>
+
