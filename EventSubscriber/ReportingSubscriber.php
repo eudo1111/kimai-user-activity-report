@@ -29,5 +29,6 @@ final class ReportingSubscriber implements EventSubscriberInterface
         }
 
         $event->addReport(new Report('user_monthly_activity', 'report_customer_monthly_activity', 'report_user_monthly_activity', 'users'));
+        $event->addReport(new Report('user_monthly_activity_grouped', 'report_customer_monthly_activity_grouped', 'report_user_monthly_activity_grouped', 'users'));
     }
 }

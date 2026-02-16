@@ -6,6 +6,7 @@ use App\Export\Spreadsheet\Writer\BinaryFileResponseWriter;
 use App\Export\Spreadsheet\Writer\XlsxWriter;
 use App\Reporting\MonthlyUserList\MonthlyUserList;
 use App\Reporting\MonthlyUserList\MonthlyUserListForm;
+use KimaiPlugin\UserActivityReportBundle\Form\MonthlyUserListFormWithDecimalOption;
 use App\Repository\ActivityRepository;
 use App\Repository\Query\TimesheetStatisticQuery;
 use App\Repository\Query\UserQuery;
@@ -24,25 +25,53 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('report:customer')]
 final class CustomerMonthlyActivityController extends AbstractController
 {
-    #[Route(path: '/view', name: 'report_customer_monthly_activity', methods: ['GET', 'POST'])]
-    public function report(Request $request, TimesheetStatisticService $statisticService, UserRepository $userRepository, ActivityRepository $activityRepository): Response
-    {
-        return $this->render('@UserActivityReport/monthly_activities.html.twig', $this->getData($request, $statisticService, $userRepository, $activityRepository));
-    }
+    /** Activity name → display group name (combine these activities under one column). */
+    private const ACTIVITY_GROUP_MAP = [
+        '00 - Direktkontakt' => 'Stundenlohn extern 62.-',
+        '10 - Fallbezogene Arbeit' => 'Stundenlohn extern 62.-',
+        '20 - Fahrzeit' => 'Stundenlohn extern 30.-',
+    ];
+        #[Route(path: '/view', name: 'report_customer_monthly_activity', methods: ['GET', 'POST'])]
+        public function report(Request $request, TimesheetStatisticService $statisticService, UserRepository $userRepository, ActivityRepository $activityRepository): Response
+        {
+            return $this->render('@UserActivityReport/monthly_activities.html.twig', $this->getData($request, $statisticService, $userRepository, $activityRepository));
+        }
 
-    #[Route(path: '/export', name: 'report_customer_monthly_activity_export', methods: ['GET', 'POST'])]
-    public function export(Request $request, TimesheetStatisticService $statisticService, UserRepository $userRepository, ActivityRepository $activityRepository): Response
-    {
-        $data = $this->getData($request, $statisticService, $userRepository, $activityRepository);
+        #[Route(path: '/export', name: 'report_customer_monthly_activity_export', methods: ['GET', 'POST'])]
+        public function export(Request $request, TimesheetStatisticService $statisticService, UserRepository $userRepository, ActivityRepository $activityRepository): Response
+        {
+            $data = $this->getData($request, $statisticService, $userRepository, $activityRepository);
 
-        $content = $this->renderView('@UserActivityReport/monthly_activities_export.html.twig', $data);
+            $content = $this->renderView('@UserActivityReport/monthly_activities_export.html.twig', $data);
 
-        $reader = new Html();
-        $spreadsheet = $reader->loadFromString($content);
+            $reader = new Html();
+            $spreadsheet = $reader->loadFromString($content);
 
-        $writer = new BinaryFileResponseWriter(new XlsxWriter(), 'kimai-export-user-activity');
+            $writer = new BinaryFileResponseWriter(new XlsxWriter(), 'kimai-export-user-activity');
 
-        return $writer->getFileResponse($spreadsheet);
+            return $writer->getFileResponse($spreadsheet);
+        }
+
+        #[Route(path: '/reporting/customer/monthly_activities_grouped/view', name: 'report_customer_monthly_activity_grouped', methods: ['GET', 'POST'])]
+        public function reportGrouped(Request $request, TimesheetStatisticService $statisticService, UserRepository $userRepository, ActivityRepository $activityRepository): Response
+        {
+            $data = $this->getData($request, $statisticService, $userRepository, $activityRepository);
+            $data['export_route'] = 'report_customer_monthly_activity_grouped_export';
+            $data['report_title'] = 'report_user_monthly_activity_grouped';
+            $data = $this->buildGroupedData($data);
+            return $this->render('@UserActivityReport/monthly_activities_grouped.html.twig', $data);
+        }
+
+        #[Route(path: '/reporting/customer/monthly_activities_grouped/export', name: 'report_customer_monthly_activity_grouped_export', methods: ['GET', 'POST'])]
+        public function exportGrouped(Request $request, TimesheetStatisticService $statisticService, UserRepository $userRepository, ActivityRepository $activityRepository): Response
+        {
+            $data = $this->getData($request, $statisticService, $userRepository, $activityRepository);
+            $data = $this->buildGroupedData($data);
+            $content = $this->renderView('@UserActivityReport/monthly_activities_grouped_export.html.twig', $data);
+            $reader = new Html();
+            $spreadsheet = $reader->loadFromString($content);
+            $writer = new BinaryFileResponseWriter(new XlsxWriter(), 'kimai-export-user-activity-grouped');
+            return $writer->getFileResponse($spreadsheet);
     }
 
     private function getData(Request $request, TimesheetStatisticService $statisticService, UserRepository $userRepository, ActivityRepository $activityRepository): array
@@ -53,7 +82,7 @@ final class CustomerMonthlyActivityController extends AbstractController
         $values = new MonthlyUserList();
         $values->setDate($dateTimeFactory->getStartOfMonth());
 
-        $form = $this->createFormForGetRequest(MonthlyUserListForm::class, $values, [
+        $form = $this->createFormForGetRequest(MonthlyUserListFormWithDecimalOption::class, $values, [
             'timezone' => $dateTimeFactory->getTimezone()->getName(),
             'start_date' => $values->getDate(),
         ]);
@@ -166,6 +195,52 @@ final class CustomerMonthlyActivityController extends AbstractController
             'hasData' => $hasData,
             'decimal' => $values->isDecimal(),
         ];
+    }
+
+    /**
+     * Build grouped totals: same-name activities combined; special mapping for 00/10 → 62.- and 20 → 30.-
+     */
+    private function buildGroupedData(array $data): array
+    {
+        $activityTotals = $data['activityTotals'] ?? [];
+        $activities = $data['activities'] ?? [];
+        $groupedTotals = [];
+
+        foreach ($activityTotals as $aid => $totals) {
+            $activity = $activities[$aid] ?? null;
+            $name = $activity !== null ? $activity->getName() : (string) $aid;
+            $groupKey = self::ACTIVITY_GROUP_MAP[$name] ?? $name;
+
+            if (!isset($groupedTotals[$groupKey])) {
+                $groupedTotals[$groupKey] = [
+                    'perUser' => [],
+                    'duration' => 0,
+                    'rate' => 0.0,
+                    'internalRate' => 0.0,
+                ];
+            }
+
+            foreach ($totals['perUser'] as $uid => $cell) {
+                if (!isset($groupedTotals[$groupKey]['perUser'][$uid])) {
+                    $groupedTotals[$groupKey]['perUser'][$uid] = ['duration' => 0, 'rate' => 0.0, 'internalRate' => 0.0];
+                }
+                $groupedTotals[$groupKey]['perUser'][$uid]['duration'] += $cell['duration'] ?? 0;
+                $groupedTotals[$groupKey]['perUser'][$uid]['rate'] += $cell['rate'] ?? 0.0;
+                $groupedTotals[$groupKey]['perUser'][$uid]['internalRate'] += $cell['internalRate'] ?? 0.0;
+            }
+            $groupedTotals[$groupKey]['duration'] += $totals['duration'] ?? 0;
+            $groupedTotals[$groupKey]['rate'] += $totals['rate'] ?? 0.0;
+            $groupedTotals[$groupKey]['internalRate'] += $totals['internalRate'] ?? 0.0;
+        }
+
+        // Column order: priority groups first, then rest alphabetically
+        $priority = ['Stundenlohn extern 62.-', 'Stundenlohn extern 30.-'];
+        $keys = array_keys($groupedTotals);
+        $rest = array_values(array_diff($keys, $priority));
+        sort($rest);
+        $data['groupOrder'] = array_values(array_merge(array_intersect($priority, $keys), $rest));
+        $data['groupedTotals'] = $groupedTotals;
+        return $data;
     }
 }
 

@@ -1,0 +1,86 @@
+{% extends 'reporting/layout.html.twig' %}
+{% import "macros/widgets.html.twig" as widgets %}
+
+{% block report_form_layout %}
+    {{ form_widget(form.date) }}
+    {{ form_widget(form.team, {'label': false, 'placeholder': 'team'}) }}
+    {{ form_widget(form.project, {'label': false, 'placeholder': 'project'}) }}
+    {{ form_widget(form.sumType) }}
+    {{ form_widget(form.decimal) }}
+    {% from '@theme/components/buttons.html.twig' import submit_button %}
+    {{ submit_button('download', {'attr': {'formaction': path(export_route)}, 'icon': 'download', 'combined': false}, 'primary') }}
+{% endblock %}
+
+{% block report %}
+    {% embed '@theme/embeds/card.html.twig' with {box_id: 'user-activity-grouped-by-month', hasData: hasData, fullsize: hasData, users: users, groupedTotals: groupedTotals, groupOrder: groupOrder, sumType: sumType, decimal: decimal} only %}
+        {% block box_body_class %}table-responsive m-0{% endblock %}
+        {% block box_body %}
+            {% import "macros/widgets.html.twig" as widgets %}
+            {% if not hasData %}
+                {% from 'macros/widgets.html.twig' import nothing_found %}
+                {{ nothing_found() }}
+            {% else %}
+                {% set dataTypeTitle = sumType == 'rate' ? 'stats.amountTotal' : (sumType == 'internalRate' ? 'internalRate' : 'stats.durationTotal') %}
+                <table class="table table-hover dataTable">
+                    <thead>
+                        <tr>
+                            <th class="w-avatar"></th>
+                            <th>{{ 'user'|trans }}</th>
+                            <th class="text-center reportDataTypeTitle">{{ dataTypeTitle|trans }}</th>
+                            {% for groupKey in groupOrder %}
+                                {% set totals = groupedTotals[groupKey] %}
+                                <th class="text-center">{{ groupKey }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                            {% set userTotalDuration = 0 %}
+                            {% set userTotalRate = 0 %}
+                            {% set userTotalInternal = 0 %}
+                            {% for groupKey in groupOrder %}
+                                {% set totals = groupedTotals[groupKey] %}
+                                {% set ukey = user.id ~ '' %}
+                                {% set cell = totals.perUser[ukey]|default(null) %}
+                                {% if cell %}
+                                    {% set userTotalDuration = userTotalDuration + (cell.duration|default(0)) %}
+                                    {% set userTotalRate = userTotalRate + (cell.rate|default(0)) %}
+                                    {% set userTotalInternal = userTotalInternal + (cell.internalRate|default(0)) %}
+                                {% endif %}
+                            {% endfor %}
+                            <tr class="user">
+                                <td class="w-avatar">{{ widgets.user_avatar(user) }}</td>
+                                <th class="text-nowrap">{{ user.displayName }}</th>
+                                <td class="text-nowrap text-center total">
+                                    {% if sumType == 'rate' %}
+                                        {{ userTotalRate|money }}
+                                    {% elseif sumType == 'internalRate' %}
+                                        {{ userTotalInternal|money }}
+                                    {% else %}
+                                        {{ userTotalDuration|duration(decimal) }}
+                                    {% endif %}
+                                </td>
+                                {% for groupKey in groupOrder %}
+                                    {% set totals = groupedTotals[groupKey] %}
+                                    {% set ukey = user.id ~ '' %}
+                                    {% set cell = totals.perUser[ukey]|default(null) %}
+                                    <td class="text-center text-nowrap day-total">
+                                        {% if cell %}
+                                            {% if sumType == 'rate' %}
+                                                {{ cell.rate|money }}
+                                            {% elseif sumType == 'internalRate' %}
+                                                {{ cell.internalRate|money }}
+                                            {% else %}
+                                                {{ cell.duration|duration(decimal) }}
+                                            {% endif %}
+                                        {% endif %}
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        {% endblock %}
+    {% endembed %}
+{% endblock %}

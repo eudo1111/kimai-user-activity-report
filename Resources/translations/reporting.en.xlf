@@ -6,6 +6,22 @@
         <source>report_user_monthly_activity</source>
         <target>Monthly User Activity</target>
       </trans-unit>
+      <trans-unit id="report_user_monthly_activity_grouped" resname="report_user_monthly_activity_grouped">
+        <source>report_user_monthly_activity_grouped</source>
+        <target>Monthly User Activity (Grouped)</target>
+      </trans-unit>
+      <trans-unit id="report_user_activity.time_format" resname="report_user_activity.time_format">
+        <source>report_user_activity.time_format</source>
+        <target>Time format</target>
+      </trans-unit>
+      <trans-unit id="report_user_activity.time_format_standard" resname="report_user_activity.time_format_standard">
+        <source>report_user_activity.time_format_standard</source>
+        <target>Standard (1:30)</target>
+      </trans-unit>
+      <trans-unit id="report_user_activity.time_format_decimal" resname="report_user_activity.time_format_decimal">
+        <source>report_user_activity.time_format_decimal</source>
+        <target>Decimal (1.5)</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

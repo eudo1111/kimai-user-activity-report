@@ -6,6 +6,7 @@
     {{ form_widget(form.team, {'label': false, 'placeholder': 'team'}) }}
     {{ form_widget(form.project, {'label': false, 'placeholder': 'project'}) }}
     {{ form_widget(form.sumType) }}
+    {{ form_widget(form.decimal) }}
     {% from '@theme/components/buttons.html.twig' import submit_button %}
     {{ submit_button('download', {'attr': {'formaction': path(export_route)}, 'icon': 'download', 'combined': false}, 'primary') }}
 {% endblock %}
