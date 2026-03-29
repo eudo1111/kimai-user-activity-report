@@ -18,7 +18,7 @@ This report is available for all users with the **view_other_reporting** role.
 
 ## Requirements
 
-* Kimai >= 2.17
+* Kimai >= 2.52
 * PHP >= 8.0
 
 ## Installation
